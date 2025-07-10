@@ -1,0 +1,35 @@
+[
+    {
+      "product_id": "espresso",
+      "name": "Espresso",
+      "description": "Strong and rich coffee",
+      "price": 4.5,
+      "ingredients": [
+        {
+          "ingredient_id": "coffee_beans",
+          "quantity": 10
+        },
+        {
+          "ingredient_id": "water",
+          "quantity": 30
+        }
+      ]
+    },
+    {
+      "product_id": "croissant",
+      "name": "Croissant",
+      "description": "Flaky French pastry",
+      "price": 3.0,
+      "ingredients": [
+        {
+          "ingredient_id": "flour",
+          "quantity": 50
+        },
+        {
+          "ingredient_id": "butter",
+          "quantity": 20
+        }
+      ]
+    }
+  ]
+  
