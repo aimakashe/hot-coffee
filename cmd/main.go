@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -12,6 +13,11 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"hot-coffee/internal/dal"     // New import for DAL
+	"hot-coffee/internal/handler" // New import for Handlers
+	"hot-coffee/internal/service" // New import for Services
+	"hot-coffee/models"           // New import for Models (for initial file check)
 )
 
 // Config holds application configuration
@@ -40,7 +46,7 @@ func parseFlags() (*Config, error) {
 		return nil, fmt.Errorf("invalid port number: %d", *port)
 	}
 
-	// Validate data directory
+	// Validate data directory and ensure required files
 	if err := ensureDataDir(*dataDir); err != nil {
 		return nil, fmt.Errorf("data directory error: %w", err)
 	}
@@ -72,27 +78,40 @@ func ensureDataDir(dataDir string) error {
 		return fmt.Errorf("failed to create data directory: %w", err)
 	}
 
-	// Check for required files
-	requiredFiles := []string{"orders.json", "menu_items.json", "inventory.json"}
-	for _, file := range requiredFiles {
-		filePath := filepath.Join(dataDir, file)
-		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			return fmt.Errorf("required file %s not found in data directory", file)
-		}
+	// Check for required files and create them if they don't exist and are empty JSON arrays
+	requiredFiles := map[string]interface{}{
+		"orders.json":     []models.Order{},
+		"menu_items.json": []models.MenuItem{},
+		"inventory.json":  []models.InventoryItem{},
 	}
 
+	for fileName, initialContent := range requiredFiles {
+		filePath := filepath.Join(dataDir, fileName)
+		if _, err := os.Stat(filePath); os.IsNotExist(err) {
+			slog.Info("Creating initial empty JSON file", "filePath", filePath)
+			jsonData, err := json.MarshalIndent(initialContent, "", "  ") // Use json package here
+			if err != nil {
+				return fmt.Errorf("failed to marshal initial content for %s: %w", fileName, err)
+			}
+			if err := os.WriteFile(filePath, jsonData, 0644); err != nil {
+				return fmt.Errorf("failed to create initial %s: %w", fileName, err)
+			}
+		} else if err != nil {
+			return fmt.Errorf("error checking file %s: %w", filePath, err)
+		}
+	}
 	return nil
 }
 
 // setupLogger configures structured logging
 func setupLogger() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
+		Level: slog.LevelDebug, // Set to Debug for more detailed logs during development
 	}))
 	slog.SetDefault(logger)
 }
 
-// setupRoutes sets up HTTP routes
+// setupRoutes sets up HTTP routes and initializes layers
 func setupRoutes(config *Config) *http.ServeMux {
 	mux := http.NewServeMux()
 
@@ -103,8 +122,51 @@ func setupRoutes(config *Config) *http.ServeMux {
 		w.Write([]byte(`{"status": "healthy"}`))
 	})
 
-	// TODO: Add handlers for orders, menu, inventory, and reports
-	// This will be implemented by developers in their respective tasks
+	// Initialize Data Access Layer (Repositories)
+	orderRepo := dal.NewOrderRepository(filepath.Join(config.DataDir, "orders.json"))
+	menuItemRepo := dal.NewMenuItemRepository(filepath.Join(config.DataDir, "menu_items.json"))
+	inventoryRepo := dal.NewInventoryRepository(filepath.Join(config.DataDir, "inventory.json"))
+
+	// Initialize Business Logic Layer (Services)
+	// Pass repositories to services
+	orderService := service.NewOrderService(orderRepo, menuItemRepo, inventoryRepo)
+	menuItemService := service.NewMenuItemService(menuItemRepo)
+	inventoryService := service.NewInventoryService(inventoryRepo)
+	reportService := service.NewReportService(orderRepo, menuItemRepo)
+
+	// Initialize Presentation Layer (Handlers)
+	// Pass services to handlers
+	orderHandler := handler.NewOrderHandler(orderService)
+	menuItemHandler := handler.NewMenuItemHandler(menuItemService)
+	inventoryHandler := handler.NewInventoryHandler(inventoryService)
+	reportHandler := handler.NewReportHandler(reportService)
+
+	// Register Handlers' routes
+	// Orders
+	mux.HandleFunc("POST /orders", orderHandler.CreateOrder)
+	mux.HandleFunc("GET /orders", orderHandler.GetAllOrders)
+	mux.HandleFunc("GET /orders/{id}", orderHandler.GetOrderByID)
+	mux.HandleFunc("PUT /orders/{id}", orderHandler.UpdateOrder)
+	mux.HandleFunc("DELETE /orders/{id}", orderHandler.DeleteOrder)
+	mux.HandleFunc("POST /orders/{id}/close", orderHandler.CloseOrder)
+
+	// Menu Items
+	mux.HandleFunc("POST /menu", menuItemHandler.AddMenuItem)
+	mux.HandleFunc("GET /menu", menuItemHandler.GetAllMenuItems)
+	mux.HandleFunc("GET /menu/{id}", menuItemHandler.GetMenuItemByID)
+	mux.HandleFunc("PUT /menu/{id}", menuItemHandler.UpdateMenuItem)
+	mux.HandleFunc("DELETE /menu/{id}", menuItemHandler.DeleteMenuItem)
+
+	// Inventory
+	mux.HandleFunc("POST /inventory", inventoryHandler.AddInventoryItem)
+	mux.HandleFunc("GET /inventory", inventoryHandler.GetAllInventoryItems)
+	mux.HandleFunc("GET /inventory/{id}", inventoryHandler.GetInventoryItemByID)
+	mux.HandleFunc("PUT /inventory/{id}", inventoryHandler.UpdateInventoryItem)
+	mux.HandleFunc("DELETE /inventory/{id}", inventoryHandler.DeleteInventoryItem)
+
+	// Reports
+	mux.HandleFunc("GET /reports/total-sales", reportHandler.GetTotalSales)
+	mux.HandleFunc("GET /reports/popular-items", reportHandler.GetPopularItems)
 
 	return mux
 }
@@ -123,6 +185,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 			"path", r.URL.Path,
 			"duration", time.Since(start),
 			"remote_addr", r.RemoteAddr,
+			"user_agent", r.UserAgent(), // Added user agent for more context
 		)
 	})
 }
