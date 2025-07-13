@@ -9,13 +9,11 @@ import (
 	"sync"
 )
 
-// fileMutexes stores a mutex for each file to ensure safe concurrent access
 var (
 	fileMutexes   = make(map[string]*sync.RWMutex)
-	fileMutexesMu sync.Mutex // Mutex to protect access to fileMutexes map
+	fileMutexesMu sync.Mutex
 )
 
-// getFileMutex retrieves or creates a mutex for a given file path
 func getFileMutex(filePath string) *sync.RWMutex {
 	fileMutexesMu.Lock()
 	defer fileMutexesMu.Unlock()
@@ -25,8 +23,6 @@ func getFileMutex(filePath string) *sync.RWMutex {
 	return fileMutexes[filePath]
 }
 
-// LoadFromJSONFile reads data from a JSON file into the provided interface.
-// It uses a read-write mutex to ensure thread-safe read operations.
 func LoadFromJSONFile(filePath string, data interface{}) error {
 	mu := getFileMutex(filePath)
 	mu.RLock()
@@ -37,7 +33,6 @@ func LoadFromJSONFile(filePath string, data interface{}) error {
 	if err != nil {
 		if os.IsNotExist(err) {
 			slog.Warn("File does not exist, returning empty data", "filePath", filePath)
-			// If file doesn't exist, it means there's no data, so we can return an empty slice/map
 			return nil
 		}
 		slog.Error("Failed to read JSON file", "filePath", filePath, "error", err)
@@ -46,7 +41,7 @@ func LoadFromJSONFile(filePath string, data interface{}) error {
 
 	if len(jsonData) == 0 {
 		slog.Info("JSON file is empty, returning empty data", "filePath", filePath)
-		return nil // File is empty, effectively no data
+		return nil
 	}
 
 	if err := json.Unmarshal(jsonData, data); err != nil {
@@ -57,8 +52,6 @@ func LoadFromJSONFile(filePath string, data interface{}) error {
 	return nil
 }
 
-// SaveToJSONFile writes data from the provided interface to a JSON file.
-// It uses a read-write mutex to ensure thread-safe write operations.
 func SaveToJSONFile(filePath string, data interface{}) error {
 	mu := getFileMutex(filePath)
 	mu.Lock()
@@ -71,7 +64,6 @@ func SaveToJSONFile(filePath string, data interface{}) error {
 		return fmt.Errorf("failed to marshal data to JSON: %w", err)
 	}
 
-	// Use a temporary file to ensure atomicity
 	tmpFilePath := filePath + ".tmp"
 	if err := ioutil.WriteFile(tmpFilePath, jsonData, 0o644); err != nil {
 		slog.Error("Failed to write temporary JSON file", "filePath", tmpFilePath, "error", err)

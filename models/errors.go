@@ -2,17 +2,14 @@ package models
 
 import "fmt"
 
-// APIError represents an API error response
 type APIError struct {
 	Error string `json:"error"`
 }
 
-// NewAPIError creates a new API error
 func NewAPIError(message string) *APIError {
 	return &APIError{Error: message}
 }
 
-// Business logic errors
 var (
 	ErrOrderNotFound         = fmt.Errorf("order not found")
 	ErrMenuItemNotFound      = fmt.Errorf("menu item not found")
@@ -22,7 +19,6 @@ var (
 	ErrInvalidInput          = fmt.Errorf("invalid input")
 )
 
-// InsufficientInventoryError represents an error when there's not enough inventory
 type InsufficientInventoryError struct {
 	IngredientID string
 	Required     float64

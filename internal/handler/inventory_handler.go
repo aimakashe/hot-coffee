@@ -9,7 +9,6 @@ import (
 	"hot-coffee/models"
 )
 
-// InventoryHandler определяет интерфейс для обработчика инвентаря.
 type InventoryHandler interface {
 	RegisterRoutes(mux *http.ServeMux)
 }
@@ -32,7 +31,6 @@ func (h *inventoryHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /inventory/{id}", h.DeleteInventoryItem)
 }
 
-// ... (остальные методы без изменений)
 func (h *inventoryHandler) AddInventoryItem(w http.ResponseWriter, r *http.Request) {
 	slog.Info("Received request to add inventory item")
 	var reqItem models.InventoryItem

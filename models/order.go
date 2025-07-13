@@ -1,6 +1,5 @@
 package models
 
-// Order represents a customer order
 type Order struct {
 	ID           string      `json:"order_id"`
 	CustomerName string      `json:"customer_name"`
@@ -9,13 +8,11 @@ type Order struct {
 	CreatedAt    string      `json:"created_at"`
 }
 
-// OrderItem represents an item in an order
 type OrderItem struct {
 	ProductID string `json:"product_id"`
 	Quantity  int    `json:"quantity"`
 }
 
-// OrderStatus constants
 const (
 	OrderStatusOpen   = "open"
 	OrderStatusClosed = "closed"

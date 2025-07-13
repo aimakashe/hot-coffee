@@ -20,7 +20,6 @@ func NewInventoryService(inventoryRepo dal.InventoryRepository) InventoryService
 
 func (s *inventoryService) GetAllInventoryItems() ([]models.InventoryItem, error) {
 	slog.Info("Fetching all inventory items")
-	// ИСПРАВЛЕНО: было GetAllInventoryItems
 	items, err := s.inventoryRepo.GetAll()
 	if err != nil {
 		slog.Error("Failed to retrieve all inventory items from repository", "error", err)
@@ -32,7 +31,6 @@ func (s *inventoryService) GetAllInventoryItems() ([]models.InventoryItem, error
 
 func (s *inventoryService) GetInventoryItemByID(id string) (*models.InventoryItem, error) {
 	slog.Info("Fetching inventory item by ID", "ingredientID", id)
-	// ИСПРАВЛЕНО: было GetInventoryItemByID
 	item, err := s.inventoryRepo.GetByID(id)
 	if err != nil {
 		slog.Error("Failed to retrieve inventory item by ID from repository", "ingredientID", id, "error", err)
@@ -50,7 +48,6 @@ func (s *inventoryService) AddInventoryItem(item models.InventoryItem) (*models.
 		return nil, models.ErrInvalidInput
 	}
 
-	// ИСПРАВЛЕНО: было GetInventoryItemByID
 	existingItem, err := s.inventoryRepo.GetByID(item.IngredientID)
 	if err != nil && err != models.ErrInventoryItemNotFound {
 		return nil, fmt.Errorf("failed to check existing inventory item: %w", err)
@@ -59,7 +56,6 @@ func (s *inventoryService) AddInventoryItem(item models.InventoryItem) (*models.
 		return nil, fmt.Errorf("inventory item with ID '%s' already exists", item.IngredientID)
 	}
 
-	// ИСПРАВЛЕНО: было AddInventoryItem
 	if err := s.inventoryRepo.Create(item); err != nil {
 		slog.Error("Failed to add inventory item to repository", "ingredientID", item.IngredientID, "error", err)
 		return nil, fmt.Errorf("failed to add inventory item: %w", err)
@@ -76,7 +72,6 @@ func (s *inventoryService) UpdateInventoryItem(updatedItem models.InventoryItem)
 		return nil, models.ErrInvalidInput
 	}
 
-	// ИСПРАВЛЕНО: было UpdateInventoryItem
 	if err := s.inventoryRepo.Update(updatedItem); err != nil {
 		slog.Error("Failed to update inventory item in repository", "ingredientID", updatedItem.IngredientID, "error", err)
 		return nil, fmt.Errorf("failed to update inventory item: %w", err)
@@ -88,7 +83,6 @@ func (s *inventoryService) UpdateInventoryItem(updatedItem models.InventoryItem)
 func (s *inventoryService) DeleteInventoryItem(id string) error {
 	slog.Info("Attempting to delete inventory item", "ingredientID", id)
 
-	// ИСПРАВЛЕНО: было DeleteInventoryItem
 	if err := s.inventoryRepo.Delete(id); err != nil {
 		slog.Error("Failed to delete inventory item from repository", "ingredientID", id, "error", err)
 		return fmt.Errorf("failed to delete inventory item: %w", err)
@@ -97,11 +91,8 @@ func (s *inventoryService) DeleteInventoryItem(id string) error {
 	return nil
 }
 
-// Методы CheckAvailability и UpdateQuantity остаются без изменений,
-// так как они являются частью бизнес-логики самого сервиса, а не репозитория.
 func (s *inventoryService) CheckAvailability(ingredientID string, quantity float64) error {
 	slog.Debug("Checking availability for ingredient", "ingredientID", ingredientID, "quantity", quantity)
-	// ИСПРАВЛЕНО: было GetInventoryItemByID
 	item, err := s.inventoryRepo.GetByID(ingredientID)
 	if err != nil {
 		return fmt.Errorf("ingredient '%s' not found in inventory: %w", ingredientID, err)
@@ -124,9 +115,8 @@ func (s *inventoryService) AdjustInventoryQuantity(ingredientID string, delta fl
 		return fmt.Errorf("ingredient '%s' not found for quantity adjustment: %w", ingredientID, err)
 	}
 
-	item.Quantity += delta // Логика остается той же, но теперь она соответствует названию
+	item.Quantity += delta
 
-	// Защита от отрицательного количества
 	if item.Quantity < 0 {
 		item.Quantity = 0
 	}

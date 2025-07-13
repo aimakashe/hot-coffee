@@ -1,9 +1,6 @@
-// internal/dal/interfaces.go
 package dal
 
 import "hot-coffee/models"
-
-// Определяем стандартные имена методов: GetAll, GetByID, Create, Update, Delete
 
 type OrderRepository interface {
 	GetAll() ([]models.Order, error)

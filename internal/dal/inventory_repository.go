@@ -1,4 +1,3 @@
-// internal/dal/inventory_repository.go
 package dal
 
 import (

@@ -6,10 +6,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"hot-coffee/models" // Adjust import path
+	"hot-coffee/models"
 )
 
-// RespondWithJSON writes a JSON response with the given status code and payload.
 func RespondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	response, err := json.Marshal(payload)
 	if err != nil {
@@ -22,24 +21,20 @@ func RespondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	w.Write(response)
 }
 
-// RespondWithError writes an error response with the given status code and error message.
 func RespondWithError(w http.ResponseWriter, code int, message string) {
 	slog.Warn("Responding with error", "status", code, "message", message)
 	RespondWithJSON(w, code, models.NewAPIError(message))
 }
 
-// HandleError maps business logic errors to HTTP status codes and responds accordingly.
 func HandleError(w http.ResponseWriter, err error) {
 	slog.Error("Handling application error", "error", err)
 
 	var insufficientInventoryErr *models.InsufficientInventoryError
-	// Используем errors.As() для проверки обернутых ошибок
 	if errors.As(err, &insufficientInventoryErr) {
 		RespondWithError(w, http.StatusBadRequest, insufficientInventoryErr.Error())
 		return
 	}
 
-	// Проверяем остальные ошибки
 	switch {
 	case errors.Is(err, models.ErrOrderNotFound),
 		errors.Is(err, models.ErrMenuItemNotFound),
@@ -49,7 +44,6 @@ func HandleError(w http.ResponseWriter, err error) {
 		errors.Is(err, models.ErrInvalidOrderStatus):
 		RespondWithError(w, http.StatusBadRequest, err.Error())
 	default:
-		// Для всех остальных, непредвиденных ошибок
 		RespondWithError(w, http.StatusInternalServerError, "Internal server error")
 	}
 }

@@ -9,13 +9,11 @@ import (
 	"hot-coffee/models"
 )
 
-// MenuHandler обрабатывает HTTP-запросы, связанные с меню.
 type MenuHandler struct {
 	service service.MenuService
 	log     *slog.Logger
 }
 
-// NewMenuHandler создает новый экземпляр хендлера меню.
 func NewMenuHandler(s service.MenuService, log *slog.Logger) *MenuHandler {
 	return &MenuHandler{
 		service: s,
@@ -23,7 +21,6 @@ func NewMenuHandler(s service.MenuService, log *slog.Logger) *MenuHandler {
 	}
 }
 
-// RegisterRoutes регистрирует все эндпоинты для меню в роутере.
 func (h *MenuHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /menu", h.GetAllMenuItems)
 	mux.HandleFunc("GET /menu/{id}", h.GetMenuItemByID)
@@ -32,7 +29,6 @@ func (h *MenuHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /menu/{id}", h.DeleteMenuItem)
 }
 
-// GetAllMenuItems обрабатывает запрос на получение всех пунктов меню.
 func (h *MenuHandler) GetAllMenuItems(w http.ResponseWriter, r *http.Request) {
 	items, err := h.service.GetAllMenuItems()
 	if err != nil {
@@ -43,7 +39,6 @@ func (h *MenuHandler) GetAllMenuItems(w http.ResponseWriter, r *http.Request) {
 	RespondWithJSON(w, http.StatusOK, items)
 }
 
-// GetMenuItemByID обрабатывает запрос на получение одного пункта меню по ID.
 func (h *MenuHandler) GetMenuItemByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	item, err := h.service.GetMenuItemByID(id)
@@ -55,7 +50,6 @@ func (h *MenuHandler) GetMenuItemByID(w http.ResponseWriter, r *http.Request) {
 	RespondWithJSON(w, http.StatusOK, item)
 }
 
-// CreateMenuItem обрабатывает запрос на создание нового пункта меню.
 func (h *MenuHandler) CreateMenuItem(w http.ResponseWriter, r *http.Request) {
 	var newItem models.MenuItem
 	if err := json.NewDecoder(r.Body).Decode(&newItem); err != nil {
@@ -73,7 +67,6 @@ func (h *MenuHandler) CreateMenuItem(w http.ResponseWriter, r *http.Request) {
 	RespondWithJSON(w, http.StatusCreated, createdItem)
 }
 
-// UpdateMenuItem обрабатывает запрос на обновление пункта меню.
 func (h *MenuHandler) UpdateMenuItem(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var updatedItem models.MenuItem
@@ -97,7 +90,6 @@ func (h *MenuHandler) UpdateMenuItem(w http.ResponseWriter, r *http.Request) {
 	RespondWithJSON(w, http.StatusOK, item)
 }
 
-// DeleteMenuItem обрабатывает запрос на удаление пункта меню.
 func (h *MenuHandler) DeleteMenuItem(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := h.service.DeleteMenuItem(id); err != nil {

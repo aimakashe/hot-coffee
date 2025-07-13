@@ -1,4 +1,3 @@
-// internal/dal/order_repository.go
 package dal
 
 import (
@@ -24,9 +23,9 @@ func (r *orderRepository) GetByID(id string) (*models.Order, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i := range orders { // Итерируемся по индексу
+	for i := range orders {
 		if orders[i].ID == id {
-			return &orders[i], nil // <--- ИСПРАВЛЕНО: возвращаем адрес элемента из слайса
+			return &orders[i], nil
 		}
 	}
 	return nil, models.ErrOrderNotFound

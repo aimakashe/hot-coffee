@@ -23,7 +23,6 @@ func NewReportService(orderRepo dal.OrderRepository, menuRepo dal.MenuRepository
 }
 
 func (s *reportService) GetTotalSales() (float64, error) {
-	// ИСПРАВЛЕНО: было GetAllOrders
 	orders, err := s.orderRepo.GetAll()
 	if err != nil {
 		return 0, err
@@ -37,7 +36,6 @@ func (s *reportService) GetTotalSales() (float64, error) {
 		for _, item := range order.Items {
 			price, ok := priceCache[item.ProductID]
 			if !ok {
-				// ИСПРАВЛЕНО: было GetMenuItemByID
 				menuItem, err := s.menuRepo.GetByID(item.ProductID)
 				if err != nil {
 					s.log.Warn("Could not find menu item for sales calculation", "product_id", item.ProductID, "order_id", order.ID)
@@ -53,7 +51,6 @@ func (s *reportService) GetTotalSales() (float64, error) {
 }
 
 func (s *reportService) GetPopularItems() ([]models.PopularMenuItem, error) {
-	// ИСПРАВЛЕНО: было GetAllOrders
 	orders, err := s.orderRepo.GetAll()
 	if err != nil {
 		return nil, err
@@ -66,7 +63,6 @@ func (s *reportService) GetPopularItems() ([]models.PopularMenuItem, error) {
 	}
 	var popularItems []models.PopularMenuItem
 	for productID, count := range itemCounts {
-		// ИСПРАВЛЕНО: было GetMenuItemByID
 		menuItem, err := s.menuRepo.GetByID(productID)
 		if err != nil {
 			s.log.Warn("Could not find menu item for popularity report", "product_id", productID)

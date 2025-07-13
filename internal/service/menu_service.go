@@ -31,7 +31,6 @@ func (s *menuService) validateMenuItem(item *models.MenuItem) error {
 	}
 
 	for _, ingredient := range item.Ingredients {
-		// ИСПРАВЛЕНО: было GetInventoryItemByID
 		_, err := s.inventoryRepo.GetByID(ingredient.IngredientID)
 		if err != nil {
 			return fmt.Errorf("ingredient with id '%s' not found in inventory", ingredient.IngredientID)
@@ -41,12 +40,10 @@ func (s *menuService) validateMenuItem(item *models.MenuItem) error {
 }
 
 func (s *menuService) GetAllMenuItems() ([]models.MenuItem, error) {
-	// ИСПРАВЛЕНО: было GetAllMenuItems
 	return s.menuRepo.GetAll()
 }
 
 func (s *menuService) GetMenuItemByID(id string) (*models.MenuItem, error) {
-	// ИСПРАВЛЕНО: было GetMenuItemByID
 	return s.menuRepo.GetByID(id)
 }
 
@@ -54,7 +51,6 @@ func (s *menuService) AddMenuItem(menuItem models.MenuItem) (*models.MenuItem, e
 	if err := s.validateMenuItem(&menuItem); err != nil {
 		return nil, err
 	}
-	// ИСПРАВЛЕНО: было AddMenuItem
 	if err := s.menuRepo.Create(menuItem); err != nil {
 		return nil, err
 	}
@@ -62,7 +58,6 @@ func (s *menuService) AddMenuItem(menuItem models.MenuItem) (*models.MenuItem, e
 }
 
 func (s *menuService) UpdateMenuItem(menuItem models.MenuItem) (*models.MenuItem, error) {
-	// ИСПРАВЛЕНО: было GetMenuItemByID
 	_, err := s.menuRepo.GetByID(menuItem.ID)
 	if err != nil {
 		return nil, err
@@ -70,7 +65,6 @@ func (s *menuService) UpdateMenuItem(menuItem models.MenuItem) (*models.MenuItem
 	if err := s.validateMenuItem(&menuItem); err != nil {
 		return nil, err
 	}
-	// ИСПРАВЛЕНО: было UpdateMenuItem
 	if err := s.menuRepo.Update(menuItem); err != nil {
 		return nil, err
 	}
@@ -78,6 +72,5 @@ func (s *menuService) UpdateMenuItem(menuItem models.MenuItem) (*models.MenuItem
 }
 
 func (s *menuService) DeleteMenuItem(id string) error {
-	// ИСПРАВЛЕНО: было DeleteMenuItem
 	return s.menuRepo.Delete(id)
 }

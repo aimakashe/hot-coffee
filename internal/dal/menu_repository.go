@@ -1,4 +1,3 @@
-// internal/dal/menu_repository.go
 package dal
 
 import (
