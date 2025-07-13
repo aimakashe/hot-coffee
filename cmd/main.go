@@ -4,9 +4,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"hot-coffee/internal/dal"
-	"hot-coffee/internal/handler"
-	"hot-coffee/internal/service"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,6 +12,10 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"hot-coffee/internal/dal"
+	"hot-coffee/internal/handler"
+	"hot-coffee/internal/service"
 )
 
 func main() {

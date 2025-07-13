@@ -2,9 +2,10 @@ package service
 
 import (
 	"fmt"
+	"log/slog"
+
 	"hot-coffee/internal/dal"
 	"hot-coffee/models"
-	"log/slog"
 )
 
 type inventoryService struct {

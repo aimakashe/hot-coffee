@@ -1,9 +1,10 @@
 package handler
 
 import (
-	"hot-coffee/internal/service"
 	"log/slog"
 	"net/http"
+
+	"hot-coffee/internal/service"
 )
 
 // ReportHandler обрабатывает HTTP-запросы, связанные с отчетами.

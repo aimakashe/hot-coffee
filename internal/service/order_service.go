@@ -2,10 +2,11 @@ package service
 
 import (
 	"fmt"
-	"hot-coffee/internal/dal"
-	"hot-coffee/models"
 	"log/slog"
 	"time"
+
+	"hot-coffee/internal/dal"
+	"hot-coffee/models"
 )
 
 type orderService struct {

@@ -1,10 +1,11 @@
 package service
 
 import (
-	"hot-coffee/internal/dal"
-	"hot-coffee/models"
 	"log/slog"
 	"sort"
+
+	"hot-coffee/internal/dal"
+	"hot-coffee/models"
 )
 
 type reportService struct {

@@ -2,9 +2,10 @@ package handler
 
 import (
 	"encoding/json"
+	"net/http"
+
 	"hot-coffee/internal/service"
 	"hot-coffee/models"
-	"net/http"
 )
 
 type OrderHandler interface {

@@ -73,7 +73,7 @@ func SaveToJSONFile(filePath string, data interface{}) error {
 
 	// Use a temporary file to ensure atomicity
 	tmpFilePath := filePath + ".tmp"
-	if err := ioutil.WriteFile(tmpFilePath, jsonData, 0644); err != nil {
+	if err := ioutil.WriteFile(tmpFilePath, jsonData, 0o644); err != nil {
 		slog.Error("Failed to write temporary JSON file", "filePath", tmpFilePath, "error", err)
 		return fmt.Errorf("failed to write temporary JSON file: %w", err)
 	}
