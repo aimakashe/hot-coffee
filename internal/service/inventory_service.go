@@ -74,7 +74,7 @@ func (s *inventoryService) UpdateInventoryItem(updatedItem models.InventoryItem)
 		slog.Warn("Validation error: Invalid inventory item data for update", "item", updatedItem)
 		return nil, models.ErrInvalidInput
 	}
-	
+
 	// ИСПРАВЛЕНО: было UpdateInventoryItem
 	if err := s.inventoryRepo.Update(updatedItem); err != nil {
 		slog.Error("Failed to update inventory item in repository", "ingredientID", updatedItem.IngredientID, "error", err)
@@ -123,11 +123,11 @@ func (s *inventoryService) UpdateQuantity(ingredientID string, quantity float64)
 	if err != nil {
 		return fmt.Errorf("ingredient '%s' not found for quantity update: %w", ingredientID, err)
 	}
-	
+
 	item.Quantity += quantity
 
 	if item.Quantity < 0 {
-		item.Quantity = 0 
+		item.Quantity = 0
 	}
 
 	// ИСПРАВЛЕНО: было UpdateInventoryItem
