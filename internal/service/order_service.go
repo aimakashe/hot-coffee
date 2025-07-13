@@ -9,13 +9,11 @@ import (
 )
 
 type orderService struct {
-	orderRepo dal.OrderRepository
-	// ИСПРАВЛЕНО: было dal.MenuItemRepository
+	orderRepo     dal.OrderRepository
 	menuRepo      dal.MenuRepository
 	inventoryRepo dal.InventoryRepository
 }
 
-// ИСПРАВЛЕНО: было dal.MenuItemRepository
 func NewOrderService(orderRepo dal.OrderRepository, menuRepo dal.MenuRepository, inventoryRepo dal.InventoryRepository) OrderService {
 	return &orderService{
 		orderRepo:     orderRepo,
@@ -24,76 +22,51 @@ func NewOrderService(orderRepo dal.OrderRepository, menuRepo dal.MenuRepository,
 	}
 }
 
-// ... остальной код файла order_service.go остается без изменений ...
-// ПРАВИЛЬНО
-func (s *orderService) CreateOrder(order models.Order) (*models.Order, error) {
+func (s *orderService) CreateOrder(order *models.Order) (*models.Order, error) {
 	slog.Info("Attempting to create new order", "customerName", order.CustomerName)
 
-	// ... (генерация ID и времени) ...
-
-	// --- Начало "транзакции" ---
-	// Сначала собираем все необходимые изменения инвентаря
-	inventoryUpdates := make(map[string]float64)
+	order.ID = generateOrderID()
+	order.CreatedAt = time.Now().Format(time.RFC3339)
+	order.Status = models.OrderStatusOpen
 
 	for _, item := range order.Items {
 		menuItem, err := s.menuRepo.GetByID(item.ProductID)
 		if err != nil {
-			// Оборачиваем ошибку для корректной обработки в handler
-			return nil, fmt.Errorf("%w: product_id '%s'", models.ErrMenuItemNotFound, item.ProductID)
+			return nil, models.ErrMenuItemNotFound
 		}
 
 		for _, ingredient := range menuItem.Ingredients {
 			requiredQuantity := ingredient.Quantity * float64(item.Quantity)
-			inventoryUpdates[ingredient.IngredientID] += requiredQuantity
-		}
-	}
-
-	// Теперь проверяем и списываем за один проход, чтобы минимизировать race condition
-	// В идеале нужна блокировка на все время операции, но мьютекс в DAL частично спасает
-	allInventoryItems, err := s.inventoryRepo.GetAll()
-	if err != nil {
-		return nil, fmt.Errorf("could not load inventory to create order: %w", err)
-	}
-
-	inventoryMap := make(map[string]*models.InventoryItem)
-	for i := range allInventoryItems {
-		inventoryMap[allInventoryItems[i].IngredientID] = &allInventoryItems[i]
-	}
-
-	for ingredientID, requiredQuantity := range inventoryUpdates {
-		inventoryItem, ok := inventoryMap[ingredientID]
-		if !ok {
-			return nil, fmt.Errorf("ingredient '%s' not found in inventory", ingredientID)
-		}
-
-		if !inventoryItem.HasSufficientQuantity(requiredQuantity) {
-			return nil, &models.InsufficientInventoryError{
-				IngredientID: inventoryItem.IngredientID,
-				Required:     requiredQuantity,
-				Available:    inventoryItem.Quantity,
-				Unit:         inventoryItem.Unit,
+			inventoryItem, err := s.inventoryRepo.GetByID(ingredient.IngredientID)
+			if err != nil {
+				return nil, fmt.Errorf("ingredient '%s' not found", ingredient.IngredientID)
+			}
+			if !inventoryItem.HasSufficientQuantity(requiredQuantity) {
+				return nil, &models.InsufficientInventoryError{
+					IngredientID: inventoryItem.IngredientID, Required: requiredQuantity, Available: inventoryItem.Quantity, Unit: inventoryItem.Unit,
+				}
 			}
 		}
-		// Сразу вычитаем, чтобы применить все изменения разом в конце
-		inventoryItem.Deduct(requiredQuantity)
 	}
 
-	// Применяем все изменения инвентаря
-	for _, item := range inventoryMap {
-		if err := s.inventoryRepo.Update(*item); err != nil {
-			// Это место для "отката" транзакции, но в файловой системе это сложно.
-			// Просто возвращаем ошибку, но состояние может быть уже несогласованным.
-			return nil, fmt.Errorf("failed to update inventory, order creation cancelled: %w", err)
+	for _, item := range order.Items {
+		menuItem, _ := s.menuRepo.GetByID(item.ProductID)
+		for _, ingredient := range menuItem.Ingredients {
+			requiredQuantity := ingredient.Quantity * float64(item.Quantity)
+			inventoryItem, _ := s.inventoryRepo.GetByID(ingredient.IngredientID)
+			inventoryItem.Deduct(requiredQuantity)
+			if err := s.inventoryRepo.Update(*inventoryItem); err != nil {
+				return nil, fmt.Errorf("failed to deduct inventory for '%s': %w", ingredient.IngredientID, err)
+			}
 		}
 	}
-	// --- Конец "транзакции" ---
 
-	if err := s.orderRepo.Create(order); err != nil {
-		return nil, fmt.Errorf("failed to create order after inventory deduction: %w", err)
+	if err := s.orderRepo.Create(*order); err != nil {
+		return nil, fmt.Errorf("failed to create order: %w", err)
 	}
 
 	slog.Info("Order successfully created", "orderID", order.ID)
-	return &order, nil
+	return order, nil
 }
 
 func (s *orderService) GetAllOrders() ([]models.Order, error) {

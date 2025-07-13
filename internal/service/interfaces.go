@@ -1,10 +1,14 @@
+// fileName: internal/service/interfaces.go
+// [ИСПРАВЛЕННЫЙ КОД]
+
 package service
 
 import "hot-coffee/models"
 
 // OrderService ...
 type OrderService interface {
-	CreateOrder(order models.Order) (*models.Order, error)
+	// Принимаем указатель
+	CreateOrder(order *models.Order) (*models.Order, error)
 	GetAllOrders() ([]models.Order, error)
 	GetOrderByID(id string) (*models.Order, error)
 	UpdateOrder(order models.Order) (*models.Order, error)
@@ -12,7 +16,7 @@ type OrderService interface {
 	CloseOrder(id string) (*models.Order, error)
 }
 
-// ИСПРАВЛЕНО: было MenuItemService
+// MenuService ...
 type MenuService interface {
 	GetAllMenuItems() ([]models.MenuItem, error)
 	GetMenuItemByID(id string) (*models.MenuItem, error)
@@ -29,7 +33,7 @@ type InventoryService interface {
 	UpdateInventoryItem(item models.InventoryItem) (*models.InventoryItem, error)
 	DeleteInventoryItem(id string) error
 	CheckAvailability(ingredientID string, quantity float64) error
-	// Переименовываем метод для ясности
+	// Переименовываем метод здесь, чтобы он соответствовал реализации
 	AdjustInventoryQuantity(ingredientID string, delta float64) error
 }
 

@@ -7,7 +7,6 @@ import (
 	"net/http"
 )
 
-// OrderHandler определяет интерфейс для обработчика заказов.
 type OrderHandler interface {
 	RegisterRoutes(mux *http.ServeMux)
 }
@@ -31,7 +30,6 @@ func (h *orderHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /orders/{id}/close", h.CloseOrder)
 }
 
-// ... (остальные методы без изменений)
 func (h *orderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	var reqOrder models.Order
 	if err := json.NewDecoder(r.Body).Decode(&reqOrder); err != nil {
@@ -52,7 +50,7 @@ func (h *orderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	createdOrder, err := h.orderService.CreateOrder(reqOrder)
+	createdOrder, err := h.orderService.CreateOrder(&reqOrder)
 	if err != nil {
 		HandleError(w, err)
 		return

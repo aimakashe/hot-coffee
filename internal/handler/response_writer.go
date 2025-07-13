@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -29,21 +30,26 @@ func RespondWithError(w http.ResponseWriter, code int, message string) {
 
 // HandleError maps business logic errors to HTTP status codes and responds accordingly.
 func HandleError(w http.ResponseWriter, err error) {
-	slog.Error("Handling application error", "error", err) // Log the actual error
+	slog.Error("Handling application error", "error", err)
 
-	switch err {
-	case models.ErrOrderNotFound, models.ErrMenuItemNotFound, models.ErrInventoryItemNotFound:
+	var insufficientInventoryErr *models.InsufficientInventoryError
+	// Используем errors.As() для проверки обернутых ошибок
+	if errors.As(err, &insufficientInventoryErr) {
+		RespondWithError(w, http.StatusBadRequest, insufficientInventoryErr.Error())
+		return
+	}
+
+	// Проверяем остальные ошибки
+	switch {
+	case errors.Is(err, models.ErrOrderNotFound),
+		errors.Is(err, models.ErrMenuItemNotFound),
+		errors.Is(err, models.ErrInventoryItemNotFound):
 		RespondWithError(w, http.StatusNotFound, err.Error())
-	case models.ErrInvalidInput, models.ErrInvalidOrderStatus:
+	case errors.Is(err, models.ErrInvalidInput),
+		errors.Is(err, models.ErrInvalidOrderStatus):
 		RespondWithError(w, http.StatusBadRequest, err.Error())
-	case models.ErrInsufficientInventory:
-		// Check if it's our custom InsufficientInventoryError to format the message
-		if invErr, ok := err.(*models.InsufficientInventoryError); ok {
-			RespondWithError(w, http.StatusBadRequest, invErr.Error())
-		} else {
-			RespondWithError(w, http.StatusBadRequest, err.Error())
-		}
 	default:
+		// Для всех остальных, непредвиденных ошибок
 		RespondWithError(w, http.StatusInternalServerError, "Internal server error")
 	}
 }
