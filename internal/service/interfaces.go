@@ -32,4 +32,5 @@ type InventoryService interface {
 type ReportService interface {
 	GetTotalSales() (float64, error)
 	GetPopularItems() ([]models.PopularMenuItem, error)
+	CloseShift() error
 }

@@ -8,6 +8,7 @@ type OrderRepository interface {
 	Create(order models.Order) error
 	Update(order models.Order) error
 	Delete(id string) error
+	ClearAll() error
 }
 
 type MenuRepository interface {

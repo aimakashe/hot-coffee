@@ -79,3 +79,8 @@ func (s *reportService) GetPopularItems() ([]models.PopularMenuItem, error) {
 	})
 	return popularItems, nil
 }
+
+func (s *reportService) CloseShift() error {
+	slog.Info("Closing current shift and clearing all orders.")
+	return s.orderRepo.ClearAll()
+}

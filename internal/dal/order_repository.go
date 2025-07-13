@@ -78,3 +78,8 @@ func (r *orderRepository) Delete(id string) error {
 	}
 	return SaveToJSONFile(r.filePath, newOrders)
 }
+
+func (r *orderRepository) ClearAll() error {
+	emptyOrders := make([]models.Order, 0)
+	return SaveToJSONFile(r.filePath, emptyOrders)
+}
