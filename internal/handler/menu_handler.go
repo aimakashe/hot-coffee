@@ -31,32 +31,15 @@ func (h *MenuHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /menu/{id}", h.DeleteMenuItem)
 }
 
-// respondWithError отправляет стандартизированный JSON-ответ с ошибкой.
-func (h *MenuHandler) respondWithError(w http.ResponseWriter, code int, message string) {
-	h.respondWithJSON(w, code, map[string]string{"error": message})
-}
-
-// respondWithJSON отправляет JSON-ответ.
-func (h *MenuHandler) respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
-	response, err := json.Marshal(payload)
-	if err != nil {
-		h.log.Error("Failed to marshal JSON response", "error", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	w.Write(response)
-}
-
 // GetAllMenuItems обрабатывает запрос на получение всех пунктов меню.
 func (h *MenuHandler) GetAllMenuItems(w http.ResponseWriter, r *http.Request) {
 	items, err := h.service.GetAllMenuItems()
 	if err != nil {
-		h.respondWithError(w, http.StatusInternalServerError, "Could not retrieve menu items")
+		h.log.Error("Failed to get all menu items", "error", err)
+		HandleError(w, err)
 		return
 	}
-	h.respondWithJSON(w, http.StatusOK, items)
+	RespondWithJSON(w, http.StatusOK, items)
 }
 
 // GetMenuItemByID обрабатывает запрос на получение одного пункта меню по ID.
@@ -64,31 +47,29 @@ func (h *MenuHandler) GetMenuItemByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	item, err := h.service.GetMenuItemByID(id)
 	if err != nil {
-		if err == models.ErrMenuItemNotFound {
-			h.respondWithError(w, http.StatusNotFound, "Menu item not found")
-		} else {
-			h.respondWithError(w, http.StatusInternalServerError, "Could not retrieve menu item")
-		}
+		h.log.Error("Failed to get menu item by id", "id", id, "error", err)
+		HandleError(w, err)
 		return
 	}
-	h.respondWithJSON(w, http.StatusOK, item)
+	RespondWithJSON(w, http.StatusOK, item)
 }
 
 // CreateMenuItem обрабатывает запрос на создание нового пункта меню.
 func (h *MenuHandler) CreateMenuItem(w http.ResponseWriter, r *http.Request) {
 	var newItem models.MenuItem
 	if err := json.NewDecoder(r.Body).Decode(&newItem); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, "Invalid request payload")
+		RespondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	if err := h.service.AddMenuItem(newItem); err != nil {
-		// Здесь можно добавить более детальную обработку ошибок от сервиса
-		h.respondWithError(w, http.StatusInternalServerError, err.Error())
+	createdItem, err := h.service.AddMenuItem(newItem)
+	if err != nil {
+		h.log.Error("Failed to create menu item", "error", err)
+		HandleError(w, err)
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusCreated, newItem)
+	RespondWithJSON(w, http.StatusCreated, createdItem)
 }
 
 // UpdateMenuItem обрабатывает запрос на обновление пункта меню.
@@ -96,38 +77,32 @@ func (h *MenuHandler) UpdateMenuItem(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var updatedItem models.MenuItem
 	if err := json.NewDecoder(r.Body).Decode(&updatedItem); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, "Invalid request payload")
+		RespondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	// Убедимся, что ID в URL совпадает с ID в теле запроса
 	if updatedItem.ID != id {
-		h.respondWithError(w, http.StatusBadRequest, "Mismatched menu item ID")
+		RespondWithError(w, http.StatusBadRequest, "Mismatched menu item ID in URL and body")
 		return
 	}
 
-	if err := h.service.UpdateMenuItem(updatedItem); err != nil {
-		if err == models.ErrMenuItemNotFound {
-			h.respondWithError(w, http.StatusNotFound, "Menu item not found")
-		} else {
-			h.respondWithError(w, http.StatusInternalServerError, err.Error())
-		}
+	item, err := h.service.UpdateMenuItem(updatedItem)
+	if err != nil {
+		h.log.Error("Failed to update menu item", "id", id, "error", err)
+		HandleError(w, err)
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, updatedItem)
+	RespondWithJSON(w, http.StatusOK, item)
 }
 
 // DeleteMenuItem обрабатывает запрос на удаление пункта меню.
 func (h *MenuHandler) DeleteMenuItem(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := h.service.DeleteMenuItem(id); err != nil {
-		if err == models.ErrMenuItemNotFound {
-			h.respondWithError(w, http.StatusNotFound, "Menu item not found")
-		} else {
-			h.respondWithError(w, http.StatusInternalServerError, "Could not delete menu item")
-		}
+		h.log.Error("Failed to delete menu item", "id", id, "error", err)
+		HandleError(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent) // 204 No Content - успешное удаление
+	w.WriteHeader(http.StatusNoContent)
 }
