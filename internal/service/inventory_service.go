@@ -116,24 +116,23 @@ func (s *inventoryService) CheckAvailability(ingredientID string, quantity float
 	return nil
 }
 
-func (s *inventoryService) UpdateQuantity(ingredientID string, quantity float64) error {
-	slog.Debug("Updating quantity for inventory item", "ingredientID", ingredientID, "change", quantity)
-	// ИСПРАВЛЕНО: было GetInventoryItemByID
+func (s *inventoryService) AdjustInventoryQuantity(ingredientID string, delta float64) error {
+	slog.Debug("Adjusting quantity for inventory item", "ingredientID", ingredientID, "delta", delta)
 	item, err := s.inventoryRepo.GetByID(ingredientID)
 	if err != nil {
-		return fmt.Errorf("ingredient '%s' not found for quantity update: %w", ingredientID, err)
+		return fmt.Errorf("ingredient '%s' not found for quantity adjustment: %w", ingredientID, err)
 	}
 
-	item.Quantity += quantity
+	item.Quantity += delta // Логика остается той же, но теперь она соответствует названию
 
+	// Защита от отрицательного количества
 	if item.Quantity < 0 {
 		item.Quantity = 0
 	}
 
-	// ИСПРАВЛЕНО: было UpdateInventoryItem
 	if err := s.inventoryRepo.Update(*item); err != nil {
-		return fmt.Errorf("failed to update inventory quantity for '%s': %w", ingredientID, err)
+		return fmt.Errorf("failed to adjust inventory quantity for '%s': %w", ingredientID, err)
 	}
-	slog.Info("Inventory quantity updated successfully", "ingredientID", ingredientID, "newQuantity", item.Quantity)
+	slog.Info("Inventory quantity adjusted successfully", "ingredientID", ingredientID, "newQuantity", item.Quantity)
 	return nil
 }

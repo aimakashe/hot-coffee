@@ -24,9 +24,9 @@ func (r *orderRepository) GetByID(id string) (*models.Order, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, order := range orders {
-		if order.ID == id {
-			return &order, nil
+	for i := range orders { // Итерируемся по индексу
+		if orders[i].ID == id {
+			return &orders[i], nil // <--- ИСПРАВЛЕНО: возвращаем адрес элемента из слайса
 		}
 	}
 	return nil, models.ErrOrderNotFound

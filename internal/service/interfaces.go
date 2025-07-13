@@ -29,7 +29,8 @@ type InventoryService interface {
 	UpdateInventoryItem(item models.InventoryItem) (*models.InventoryItem, error)
 	DeleteInventoryItem(id string) error
 	CheckAvailability(ingredientID string, quantity float64) error
-	UpdateQuantity(ingredientID string, quantity float64) error
+	// Переименовываем метод для ясности
+	AdjustInventoryQuantity(ingredientID string, delta float64) error
 }
 
 // ReportService ...
