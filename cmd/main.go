@@ -2,56 +2,50 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"hot-coffee/internal/dal"
+	"hot-coffee/internal/handler"
+	"hot-coffee/internal/service"
+	"hot-coffee/models"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
 )
 
-// Config holds application configuration
-type Config struct {
-	Port    int
-	DataDir string
+// --- Mock Inventory Repository ---
+// Это временная заглушка, пока Разработчик 1 не закончит свою часть.
+// Она считает, что любой запрошенный ингредиент существует.
+type mockInventoryRepo struct{}
+
+func (m *mockInventoryRepo) FindByID(id string) (*models.InventoryItem, error) {
+	// Для целей валидации меню, нам достаточно вернуть не-nil указатель и nil ошибку.
+	// В реальной реализации здесь будет поиск в inventory.json.
+	if _, ok := mockInventoryData[id]; ok {
+		item := mockInventoryData[id]
+		return &item, nil
+	}
+	return nil, models.ErrInventoryItemNotFound
 }
 
-// parseFlags parses command line arguments
-func parseFlags() (*Config, error) {
-	var (
-		port    = flag.Int("port", 8080, "Port number")
-		dataDir = flag.String("dir", "data", "Path to the data directory")
-		help    = flag.Bool("help", false, "Show help")
-	)
-
-	flag.Parse()
-
-	if *help {
-		printUsage()
-		os.Exit(0)
-	}
-
-	// Validate port
-	if *port < 1 || *port > 65535 {
-		return nil, fmt.Errorf("invalid port number: %d", *port)
-	}
-
-	// Validate data directory
-	if err := ensureDataDir(*dataDir); err != nil {
-		return nil, fmt.Errorf("data directory error: %w", err)
-	}
-
-	return &Config{
-		Port:    *port,
-		DataDir: *dataDir,
-	}, nil
+// Данные для заглушки, чтобы можно было проверить валидацию
+var mockInventoryData = map[string]models.InventoryItem{
+	"espresso_shot": {IngredientID: "espresso_shot", Name: "Espresso Shot", Quantity: 500, Unit: "shots"},
+	"milk":          {IngredientID: "milk", Name: "Milk", Quantity: 10000, Unit: "ml"},
+	"milk_foam":     {IngredientID: "milk_foam", Name: "Milk Foam", Quantity: 5000, Unit: "ml"},
+	"hot_water":     {IngredientID: "hot_water", Name: "Hot Water", Quantity: 20000, Unit: "ml"},
+	"flour":         {IngredientID: "flour", Name: "Flour", Quantity: 5000, Unit: "g"},
+	"butter":        {IngredientID: "butter", Name: "Butter", Quantity: 2000, Unit: "g"},
 }
 
-// printUsage prints usage information
+// --- Конец Mock'а ---
+
+// printUsage печатает информацию об использовании.
 func printUsage() {
 	fmt.Println("Coffee Shop Management System")
 	fmt.Println()
@@ -61,124 +55,115 @@ func printUsage() {
 	fmt.Println()
 	fmt.Println("Options:")
 	fmt.Println("  --help       Show this screen.")
-	fmt.Println("  --port N     Port number.")
-	fmt.Println("  --dir S      Path to the data directory.")
+	fmt.Println("  --port N     Port number. [default: 8080]")
+	fmt.Println("  --dir S      Path to the data directory. [default: data]")
 }
 
-// ensureDataDir ensures the data directory exists and contains required files
-func ensureDataDir(dataDir string) error {
-	// Create directory if it doesn't exist
-	if err := os.MkdirAll(dataDir, 0755); err != nil {
-		return fmt.Errorf("failed to create data directory: %w", err)
-	}
-
-	// Check for required files
-	requiredFiles := []string{"orders.json", "menu_items.json", "inventory.json"}
-	for _, file := range requiredFiles {
-		filePath := filepath.Join(dataDir, file)
-		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			return fmt.Errorf("required file %s not found in data directory", file)
-		}
-	}
-
-	return nil
-}
-
-// setupLogger configures structured logging
-func setupLogger() {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+// setupLogger настраивает структурированный логгер.
+func setupLogger() *slog.Logger {
+	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	}))
-	slog.SetDefault(logger)
 }
 
-// setupRoutes sets up HTTP routes
-func setupRoutes(config *Config) *http.ServeMux {
-	mux := http.NewServeMux()
-
-	// Health check endpoint
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status": "healthy"}`))
-	})
-
-	// TODO: Add handlers for orders, menu, inventory, and reports
-	// This will be implemented by developers in their respective tasks
-
-	return mux
-}
-
-// loggingMiddleware logs HTTP requests
-func loggingMiddleware(next http.Handler) http.Handler {
+// loggingMiddleware логирует все входящие HTTP-запросы.
+func loggingMiddleware(next http.Handler, log *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-
-		// Call the next handler
+		log.Info("Request received",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"remote_addr", r.RemoteAddr,
+		)
 		next.ServeHTTP(w, r)
-
-		// Log the request
-		slog.Info("HTTP Request",
+		log.Info("Request completed",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"duration", time.Since(start),
-			"remote_addr", r.RemoteAddr,
 		)
 	})
 }
 
 func main() {
-	// Setup logging
-	setupLogger()
+	// --- Парсинг флагов ---
+	port := flag.Int("port", 8080, "Port to listen on")
+	dataDir := flag.String("dir", "data", "Directory for data files")
+	help := flag.Bool("help", false, "Show help message")
+	flag.Parse()
 
-	// Parse command line arguments
-	config, err := parseFlags()
-	if err != nil {
-		slog.Error("Configuration error", "error", err)
+	if *help {
+		printUsage()
+		os.Exit(0)
+	}
+
+	// --- Настройка ---
+	log := setupLogger()
+
+	// Проверяем, что директория data существует
+	if _, err := os.Stat(*dataDir); os.IsNotExist(err) {
+		log.Error("Data directory not found", "path", *dataDir)
 		os.Exit(1)
 	}
 
-	slog.Info("Starting Coffee Shop Management System",
-		"port", config.Port,
-		"data_dir", config.DataDir,
-	)
+	// --- Инициализация зависимостей (Dependency Injection) ---
+	log.Info("Initializing dependencies...")
 
-	// Setup routes
-	mux := setupRoutes(config)
+	// 1. Создаем пути к файлам данных
+	menuDataPath := filepath.Join(*dataDir, "menu_items.json")
+	// inventoryDataPath := filepath.Join(*dataDir, "inventory.json") // Будет использоваться позже
+	// ordersDataPath := filepath.Join(*dataDir, "orders.json") // Будет использоваться позже
 
-	// Create HTTP server
-	server := &http.Server{
-		Addr:         ":" + strconv.Itoa(config.Port),
-		Handler:      loggingMiddleware(mux),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
+	// 2. Создаем репозитории
+	menuRepo := dal.NewJSONMenuRepository(menuDataPath)
+	inventoryRepo := &mockInventoryRepo{} // Используем нашу заглушку!
+
+	// 3. Создаем сервисы
+	menuService := service.NewMenuService(menuRepo, inventoryRepo)
+
+	// 4. Создаем хендлеры
+	menuHandler := handler.NewMenuHandler(menuService, log)
+
+	// --- Настройка роутера и сервера ---
+	mux := http.NewServeMux()
+
+	// Регистрируем роуты для меню
+	menuHandler.RegisterRoutes(mux)
+	log.Info("Menu routes registered")
+
+	// Здесь будут регистрироваться другие хендлеры (orders, inventory, reports)
+
+	// Оборачиваем роутер в middleware для логирования
+	loggedMux := loggingMiddleware(mux, log)
+
+	srv := &http.Server{
+		Addr:         fmt.Sprintf(":%d", *port),
+		Handler:      loggedMux,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
 	}
 
-	// Start server in a goroutine
+	// --- Запуск сервера и Graceful Shutdown ---
 	go func() {
-		slog.Info("Server starting", "address", server.Addr)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("Server failed to start", "error", err)
+		log.Info("Starting server", "address", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("Server failed to start", "error", err)
 			os.Exit(1)
 		}
 	}()
 
-	// Wait for interrupt signal to gracefully shutdown the server
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
 
-	slog.Info("Shutting down server...")
+	log.Info("Shutting down server...")
 
-	// Give outstanding requests 30 seconds to complete
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	if err := server.Shutdown(ctx); err != nil {
-		slog.Error("Server forced to shutdown", "error", err)
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Error("Server shutdown failed", "error", err)
 		os.Exit(1)
 	}
 
-	slog.Info("Server exited successfully")
+	log.Info("Server gracefully stopped")
 }
