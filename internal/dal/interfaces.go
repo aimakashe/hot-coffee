@@ -1,30 +1,30 @@
+// internal/dal/interfaces.go
 package dal
 
-import "hot-coffee/models" // Adjust the import path based on your module name
+import "hot-coffee/models"
 
-// OrderRepository defines the interface for order data operations.
+// Определяем стандартные имена методов: GetAll, GetByID, Create, Update, Delete
+
 type OrderRepository interface {
-	GetAllOrders() ([]models.Order, error)
-	GetOrderByID(id string) (*models.Order, error)
-	CreateOrder(order models.Order) error
-	UpdateOrder(order models.Order) error
-	DeleteOrder(id string) error
+	GetAll() ([]models.Order, error)
+	GetByID(id string) (*models.Order, error)
+	Create(order models.Order) error
+	Update(order models.Order) error
+	Delete(id string) error
 }
 
-// MenuItemRepository defines the interface for menu item data operations.
-type MenuItemRepository interface {
-	GetAllMenuItems() ([]models.MenuItem, error)
-	GetMenuItemByID(id string) (*models.MenuItem, error)
-	AddMenuItem(item models.MenuItem) error
-	UpdateMenuItem(item models.MenuItem) error
-	DeleteMenuItem(id string) error
+type MenuRepository interface {
+	GetAll() ([]models.MenuItem, error)
+	GetByID(id string) (*models.MenuItem, error)
+	Create(item models.MenuItem) error
+	Update(item models.MenuItem) error
+	Delete(id string) error
 }
 
-// InventoryRepository defines the interface for inventory item data operations.
 type InventoryRepository interface {
-	GetAllInventoryItems() ([]models.InventoryItem, error)
-	GetInventoryItemByID(id string) (*models.InventoryItem, error)
-	AddInventoryItem(item models.InventoryItem) error
-	UpdateInventoryItem(item models.InventoryItem) error
-	DeleteInventoryItem(id string) error
+	GetAll() ([]models.InventoryItem, error)
+	GetByID(id string) (*models.InventoryItem, error)
+	Create(item models.InventoryItem) error
+	Update(item models.InventoryItem) error
+	Delete(id string) error
 }

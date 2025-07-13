@@ -15,7 +15,7 @@ type MenuItemIngredient struct {
 	Quantity     float64 `json:"quantity"`
 }
 
-// PopularMenuItem represents a menu item with its sales count for reporting
+// PopularMenuItem представляет собой пункт меню в отчете о популярности.
 type PopularMenuItem struct {
 	ID         string `json:"product_id"`
 	Name       string `json:"name"`
